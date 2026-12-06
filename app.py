@@ -45,9 +45,9 @@ if uploaded_train is not None:
         # Define como features todas as colunas exceto 'Churn' e 'customerID'
         cols_features = [c for c in df_train.columns if c != col_target and c.strip().lower() != 'customerid']
         
-        st.info(f"📌 **Configuração Automática:** Coluna Alvo = `{col_target}` | Total de Features = {len(cols_features)} (coluna `customerID` desconsiderada)")
+        # st.info(f"📌 **Configuração Automática:** Coluna Alvo = `{col_target}` | Total de Features = {len(cols_features)} (coluna `customerID` desconsiderada)")
 
-        if st.button("🚀 Treinar Modelo XGBoost"):
+        if st.button("Treinar Modelo"):
             if not cols_features:
                 st.error("Por favor, selecione ao menos uma variável explicativa.")
             else:
@@ -105,7 +105,7 @@ if uploaded_train is not None:
 
 # --- EXIBIÇÃO PERSISTENTE DO RELATÓRIO DE TREINAMENTO ---
 if st.session_state.get('trained', False):
-    st.success("Modelo XGBoost treinado e pronto para uso!")
+    st.success("Modelo treinado e pronto para avaliação / uso!")
     st.markdown("---")
     st.subheader("📈 Relatório de Desempenho do Modelo")
     
@@ -116,8 +116,8 @@ if st.session_state.get('trained', False):
         cm = st.session_state['cm']
         fig, ax = plt.subplots(figsize=(4, 3))
         sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', ax=ax,
-                    xticklabels=['Retido', 'Churn'],
-                    yticklabels=['Retido', 'Churn'])
+                    xticklabels=['Previsto: Retido (0)', 'Previsto: Churn (1)'],
+                    yticklabels=['Real: Retido (0)', 'Real: Churn (1)'])
         plt.ylabel('Real')
         plt.xlabel('Previsto')
         st.pyplot(fig)
@@ -127,6 +127,12 @@ if st.session_state.get('trained', False):
         st.dataframe(st.session_state['df_metrics'], use_container_width=True, hide_index=True)
         st.caption("Nota: A Acurácia é uma métrica global do modelo, enquanto Precisão, Recall e F1-Score avaliam a performance individual para cada situação do cliente.")
 
+    # --- NOVA SEÇÃO: TABELA RANKEADA DA BASE DE TESTE ---
+    st.markdown("---")
+    st.subheader("📋 Ranking Preditivo na Amostra de Teste (20% dos dados históricos)")
+    st.caption("Esta tabela exibe o comportamento do modelo sobre os clientes da base de validação, permitindo comparar o valor REAL com a PROBABILIDADE prevista.")
+    st.dataframe(st.session_state['df_test_result'], use_container_width=True)
+    
 # --- ABA 2: PREVISÃO NA BASE ATUAL ---
 st.markdown("---")
 st.header("2. Execução de Previsão na Base Atual")
