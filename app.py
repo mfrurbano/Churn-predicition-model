@@ -17,9 +17,9 @@ e aplicar as pontuações sobre uma base ativa de clientes.
 """)
 
 # --- BARRA LATERAL: HIPERPARÂMETROS ---
-/* st.sidebar.header("⚙️ Hiperparâmetros do XGBoost")
+# st.sidebar.header("⚙️ Hiperparâmetros do XGBoost")
 
-learning_rate = st.sidebar.slider(
+# learning_rate = st.sidebar.slider(
     "Taxa de Aprendizado (Learning Rate):",
     min_value=0.01,
     max_value=0.50,
@@ -28,7 +28,7 @@ learning_rate = st.sidebar.slider(
     help="Controla a velocidade de aprendizado do modelo a cada árvore."
 )
 
-max_depth = st.sidebar.slider(
+# max_depth = st.sidebar.slider(
     "Profundidade Máxima (Max Depth):",
     min_value=1,
     max_value=10,
@@ -36,7 +36,7 @@ max_depth = st.sidebar.slider(
     step=1,
     help="Define o limite de ramificações de cada árvore de decisão."
 )
-*/
+
 # --- ABA 1: TREINAMENTO DO MODELO ---
 st.header("1. Treinamento e Avaliação do Modelo (XGBoost)")
 
@@ -46,7 +46,9 @@ if uploaded_train is not None:
     df_train = pd.read_csv(uploaded_train)
     st.subheader("Pré-visualização dos dados de treino")
     st.dataframe(df_train.head())
-    
+
+# Define a coluna alvo e exclui a coluna customerID das features consideradas
+
 target_matches = [c for c in df_train.columns if c.strip().lower() == 'churn']
     
 if not target_matches:
@@ -57,7 +59,7 @@ if not target_matches:
         cols_features = [c for c in df_train.columns if c != col_target and c.strip().lower() != 'customerid']
         
         st.info(f"📌 **Configuração Automática:** Coluna Alvo = `{col_target}` | Total de Features = {len(cols_features)} (coluna `customerID` desconsiderada)")
-    
+
     if st.button("🚀 Treinar Modelo XGBoost"):
         if not cols_features:
             st.error("Por favor, selecione ao menos uma variável explicativa.")
