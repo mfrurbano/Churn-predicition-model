@@ -23,7 +23,7 @@ e aplicar as pontuações sobre uma base ativa de clientes.
 
 # Valores padrão caso os controles da sidebar permaneçam comentados:
 learning_rate = 0.10
-max_depth = 4
+max_depth = 5
 
 # --- ABA 1: TREINAMENTO DO MODELO ---
 st.header("1. Treinamento e Avaliação do Modelo (XGBoost)")
@@ -116,8 +116,8 @@ if st.session_state.get('trained', False):
         cm = st.session_state['cm']
         fig, ax = plt.subplots(figsize=(4, 3))
         sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', ax=ax,
-                    xticklabels=['Previsto: Retido (0)', 'Previsto: Churn (1)'],
-                    yticklabels=['Real: Retido (0)', 'Real: Churn (1)'])
+                    xticklabels=['Retido', 'Churn'],
+                    yticklabels=['Retido', 'Churn'])
         plt.ylabel('Real')
         plt.xlabel('Previsto')
         st.pyplot(fig)
