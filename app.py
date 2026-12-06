@@ -20,22 +20,22 @@ e aplicar as pontuações sobre uma base ativa de clientes.
 # st.sidebar.header("⚙️ Hiperparâmetros do XGBoost")
 
 # learning_rate = st.sidebar.slider(
-    "Taxa de Aprendizado (Learning Rate):",
-    min_value=0.01,
-    max_value=0.50,
-    value=0.10,
-    step=0.01,
-    help="Controla a velocidade de aprendizado do modelo a cada árvore."
-)
+#    "Taxa de Aprendizado (Learning Rate):",
+#    min_value=0.01,
+#    max_value=0.50,
+#    value=0.10,
+#    step=0.01,
+#    help="Controla a velocidade de aprendizado do modelo a cada árvore."
+#)
 
 # max_depth = st.sidebar.slider(
-    "Profundidade Máxima (Max Depth):",
-    min_value=1,
-    max_value=10,
-    value=4,
-    step=1,
-    help="Define o limite de ramificações de cada árvore de decisão."
-)
+#    "Profundidade Máxima (Max Depth):",
+#    min_value=1,
+#    max_value=10,
+#    value=4,
+#    step=1,
+#    help="Define o limite de ramificações de cada árvore de decisão."
+#)
 
 # --- ABA 1: TREINAMENTO DO MODELO ---
 st.header("1. Treinamento e Avaliação do Modelo (XGBoost)")
