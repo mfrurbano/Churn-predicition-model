@@ -45,7 +45,9 @@ if uploaded_train is not None:
         # Define como features todas as colunas exceto 'Churn' e 'customerID'
         cols_features = [c for c in df_train.columns if c != col_target and c.strip().lower() != 'customerid']
         
-        # st.info(f"📌 **Configuração Automática:** Coluna Alvo = `{col_target}` | Total de Features = {len(cols_features)} (coluna `customerID` desconsiderada)")
+        # Identificação da coluna ID (se existir)
+        id_matches = [c for c in df_train.columns if c.strip().lower() == 'customerid']
+        col_id_train = id_matches[0] if id_matches else None
 
         if st.button("Treinar Modelo"):
             if not cols_features:
@@ -60,14 +62,14 @@ if uploaded_train is not None:
                     y = y.astype('category').cat.codes
 
                 # Tratamento de variáveis categóricas
-                X = pd.get_dummies(X, drop_first=True)
+                X_encoded = pd.get_dummies(X, drop_first=True)
                 
                 # Limpeza de nomes de colunas para o XGBoost
                 regex = re.compile(r"\[|\]|<", re.IGNORECASE)
-                X.columns = [regex.sub("_", col) if regex.search(col) else col for col in X.columns]
+                X_encoded.columns = [regex.sub("_", col) if regex.search(col) else col for col in X_encoded.columns]
 
-                # Divisão treino/teste (80/20)
-                X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+                # Divisão treino/teste (80/20) preservando índices originais
+                X_train, X_test, y_train, y_test = train_test_split(X_encoded, y, test_size=0.2, random_state=42)
                 
                 # Treinamento com XGBoost
                 model = XGBClassifier(
@@ -81,6 +83,8 @@ if uploaded_train is not None:
                 
                 # Avaliação das métricas
                 y_pred = model.predict(X_test)
+                y_proba_test = model.predict_proba(X_test)[:, 1]
+                
                 cm = confusion_matrix(y_test, y_pred)
                 acc = accuracy_score(y_test, y_pred)
                 
@@ -94,13 +98,24 @@ if uploaded_train is not None:
                     'Recall (Sensibilidade)': [f"{r:.2%}" for r in recall],
                     'F1-Score': [f"{f:.2%}" for f in f1]
                 })
+
+                # MONTAGEM DA TABELA DA BASE DE TESTE (Resolução do erro KeyError)
+                df_test_result = df_train.loc[X_test.index].copy()
+                df_test_result['Probabilidade_Churn'] = np.round(y_proba_test * 100, 2)
+                df_test_result = df_test_result.sort_values(by='Probabilidade_Churn', ascending=False)
                 
-                # Salvar tudo no st.session_state para manter visível nas ações subsequentes
+                cols_show_test = []
+                if col_id_train:
+                    cols_show_test.append(col_id_train)
+                cols_show_test.extend([col_target, 'Probabilidade_Churn'] + cols_features)
+                
+                # Salvar tudo no st.session_state
                 st.session_state['model'] = model
                 st.session_state['features'] = X_train.columns.tolist()
                 st.session_state['raw_features'] = cols_features
                 st.session_state['cm'] = cm
                 st.session_state['df_metrics'] = df_metrics
+                st.session_state['df_test_result'] = df_test_result[cols_show_test]
                 st.session_state['trained'] = True
 
 # --- EXIBIÇÃO PERSISTENTE DO RELATÓRIO DE TREINAMENTO ---
@@ -116,8 +131,8 @@ if st.session_state.get('trained', False):
         cm = st.session_state['cm']
         fig, ax = plt.subplots(figsize=(4, 3))
         sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', ax=ax,
-                    xticklabels=['Previsto: Retido (0)', 'Previsto: Churn (1)'],
-                    yticklabels=['Real: Retido (0)', 'Real: Churn (1)'])
+                    xticklabels=['Retido', 'Churn'],
+                    yticklabels=['Retido', 'Churn'])
         plt.ylabel('Real')
         plt.xlabel('Previsto')
         st.pyplot(fig)
@@ -127,7 +142,7 @@ if st.session_state.get('trained', False):
         st.dataframe(st.session_state['df_metrics'], use_container_width=True, hide_index=True)
         st.caption("Nota: A Acurácia é uma métrica global do modelo, enquanto Precisão, Recall e F1-Score avaliam a performance individual para cada situação do cliente.")
 
-    # --- NOVA SEÇÃO: TABELA RANKEADA DA BASE DE TESTE ---
+    # --- TABELA RANKEADA DA BASE DE TESTE ---
     st.markdown("---")
     st.subheader("📋 Ranking Preditivo na Amostra de Teste (20% dos dados históricos)")
     st.caption("Esta tabela exibe o comportamento do modelo sobre os clientes da base de validação, permitindo comparar o valor REAL com a PROBABILIDADE prevista.")
@@ -172,7 +187,6 @@ else:
             # Montagem do resultado
             df_result = df_new.copy()
             df_result['Probabilidade_Churn'] = np.round(probas * 100, 2)
-            # df_result['Classificacao_Risco'] = pd.qcut(df_result['Probabilidade_Churn'], q=3, labels=["Baixo", "Médio", "Alto"])
             
             # Ordenação decrescente
             df_result = df_result.sort_values(by='Probabilidade_Churn', ascending=False)
