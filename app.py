@@ -16,26 +16,14 @@ Este aplicativo didático permite treinar um modelo de Gradient Boosting (**XGBo
 e aplicar as pontuações sobre uma base ativa de clientes.
 """)
 
-# --- BARRA LATERAL: HIPERPARÂMETROS ---
+# --- BARRA LATERAL: HIPERPARÂMETROS (Descomente para permitir ajuste em aula) ---
 # st.sidebar.header("⚙️ Hiperparâmetros do XGBoost")
+# learning_rate = st.sidebar.slider("Taxa de Aprendizado (Learning Rate):", min_value=0.01, max_value=0.50, value=0.10, step=0.01)
+# max_depth = st.sidebar.slider("Profundidade Máxima (Max Depth):", min_value=1, max_value=10, value=4, step=1)
 
-# learning_rate = st.sidebar.slider(
-#    "Taxa de Aprendizado (Learning Rate):",
-#    min_value=0.01,
-#    max_value=0.50,
-#    value=0.10,
-#    step=0.01,
-#    help="Controla a velocidade de aprendizado do modelo a cada árvore."
-#)
-
-# max_depth = st.sidebar.slider(
-#    "Profundidade Máxima (Max Depth):",
-#    min_value=1,
-#    max_value=10,
-#    value=4,
-#    step=1,
-#    help="Define o limite de ramificações de cada árvore de decisão."
-#)
+# Valores padrão caso os controles da sidebar permaneçam comentados:
+learning_rate = 0.10
+max_depth = 4
 
 # --- ABA 1: TREINAMENTO DO MODELO ---
 st.header("1. Treinamento e Avaliação do Modelo (XGBoost)")
@@ -47,11 +35,10 @@ if uploaded_train is not None:
     st.subheader("Pré-visualização dos dados de treino")
     st.dataframe(df_train.head())
 
-# Define a coluna alvo e exclui a coluna customerID das features consideradas
-
-target_matches = [c for c in df_train.columns if c.strip().lower() == 'churn']
+    # Identificação de colunas DENTRO do bloco em que o arquivo foi carregado
+    target_matches = [c for c in df_train.columns if c.strip().lower() == 'churn']
     
-if not target_matches:
+    if not target_matches:
         st.error("⚠️ Coluna 'Churn' não foi encontrada na base enviada. Certifique-se de que a coluna de destino tem o cabeçalho 'Churn'.")
     else:
         col_target = target_matches[0]
@@ -60,61 +47,61 @@ if not target_matches:
         
         st.info(f"📌 **Configuração Automática:** Coluna Alvo = `{col_target}` | Total de Features = {len(cols_features)} (coluna `customerID` desconsiderada)")
 
-    if st.button("🚀 Treinar Modelo XGBoost"):
-        if not cols_features:
-            st.error("Por favor, selecione ao menos uma variável explicativa.")
-        else:
-            # Separação de X e y
-            X = df_train[cols_features].copy()
-            y = df_train[col_target].copy()
-            
-            # Garantir que a variável ALVO seja numérica (0 e 1)
-            if y.dtype == 'object' or isinstance(y.iloc[0], str):
-                y = y.astype('category').cat.codes
+        if st.button("🚀 Treinar Modelo XGBoost"):
+            if not cols_features:
+                st.error("Por favor, selecione ao menos uma variável explicativa.")
+            else:
+                # Separação de X e y
+                X = df_train[cols_features].copy()
+                y = df_train[col_target].copy()
+                
+                # Garantir que a variável ALVO seja numérica (0 e 1)
+                if y.dtype == 'object' or isinstance(y.iloc[0], str):
+                    y = y.astype('category').cat.codes
 
-            # Tratamento de variáveis categóricas
-            X = pd.get_dummies(X, drop_first=True)
-            
-            # Limpeza de nomes de colunas para o XGBoost
-            regex = re.compile(r"\[|\]|<", re.IGNORECASE)
-            X.columns = [regex.sub("_", col) if regex.search(col) else col for col in X.columns]
+                # Tratamento de variáveis categóricas
+                X = pd.get_dummies(X, drop_first=True)
+                
+                # Limpeza de nomes de colunas para o XGBoost
+                regex = re.compile(r"\[|\]|<", re.IGNORECASE)
+                X.columns = [regex.sub("_", col) if regex.search(col) else col for col in X.columns]
 
-            # Divisão treino/teste (80/20)
-            X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
-            
-            # Treinamento com XGBoost
-            model = XGBClassifier(
-                n_estimators=100, 
-                learning_rate=learning_rate, 
-                max_depth=max_depth, 
-                random_state=42, 
-                eval_metric='logloss'
-            )
-            model.fit(X_train, y_train)
-            
-            # Avaliação das métricas
-            y_pred = model.predict(X_test)
-            cm = confusion_matrix(y_test, y_pred)
-            acc = accuracy_score(y_test, y_pred)
-            
-            # Cálculo de Precisão, Recall e F1 para cada classe (0 = Retido, 1 = Churn)
-            precision, recall, f1, _ = precision_recall_fscore_support(y_test, y_pred, labels=[0, 1])
-            
-            df_metrics = pd.DataFrame({
-                'Situação / Classe': ['Clientes Retidos (0)', 'Clientes em Churn (1)'],
-                'Acurácia Geral': [f"{acc:.2%}", f"{acc:.2%}"],
-                'Precisão': [f"{p:.2%}" for p in precision],
-                'Recall (Sensibilidade)': [f"{r:.2%}" for r in recall],
-                'F1-Score': [f"{f:.2%}" for f in f1]
-            })
-            
-            # Salvar tudo no st.session_state para manter visível nas ações subsequentes
-            st.session_state['model'] = model
-            st.session_state['features'] = X_train.columns.tolist()
-            st.session_state['raw_features'] = cols_features
-            st.session_state['cm'] = cm
-            st.session_state['df_metrics'] = df_metrics
-            st.session_state['trained'] = True
+                # Divisão treino/teste (80/20)
+                X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+                
+                # Treinamento com XGBoost
+                model = XGBClassifier(
+                    n_estimators=100, 
+                    learning_rate=learning_rate, 
+                    max_depth=max_depth, 
+                    random_state=42, 
+                    eval_metric='logloss'
+                )
+                model.fit(X_train, y_train)
+                
+                # Avaliação das métricas
+                y_pred = model.predict(X_test)
+                cm = confusion_matrix(y_test, y_pred)
+                acc = accuracy_score(y_test, y_pred)
+                
+                # Cálculo de Precisão, Recall e F1 para cada classe (0 = Retido, 1 = Churn)
+                precision, recall, f1, _ = precision_recall_fscore_support(y_test, y_pred, labels=[0, 1])
+                
+                df_metrics = pd.DataFrame({
+                    'Situação / Classe': ['Clientes Retidos (0)', 'Clientes em Churn (1)'],
+                    'Acurácia Geral': [f"{acc:.2%}", f"{acc:.2%}"],
+                    'Precisão': [f"{p:.2%}" for p in precision],
+                    'Recall (Sensibilidade)': [f"{r:.2%}" for r in recall],
+                    'F1-Score': [f"{f:.2%}" for f in f1]
+                })
+                
+                # Salvar tudo no st.session_state para manter visível nas ações subsequentes
+                st.session_state['model'] = model
+                st.session_state['features'] = X_train.columns.tolist()
+                st.session_state['raw_features'] = cols_features
+                st.session_state['cm'] = cm
+                st.session_state['df_metrics'] = df_metrics
+                st.session_state['trained'] = True
 
 # --- EXIBIÇÃO PERSISTENTE DO RELATÓRIO DE TREINAMENTO ---
 if st.session_state.get('trained', False):
@@ -154,7 +141,9 @@ else:
         st.subheader("Pré-visualização da Base de Clientes Atuais")
         st.dataframe(df_new.head())
         
-        col_id = st.selectbox("Selecione a coluna identificadora do cliente (ex: ID, CPF, Nome):", df_new.columns)
+        # Identificação da coluna ID
+        id_matches = [c for c in df_new.columns if c.strip().lower() == 'customerid']
+        col_id = id_matches[0] if id_matches else df_new.columns[0]
         
         if st.button("🔮 Gerar Previsões de Churn"):
             # Preparação dos dados novos
