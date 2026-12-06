@@ -166,7 +166,7 @@ else:
             # Montagem do resultado
             df_result = df_new.copy()
             df_result['Probabilidade_Churn'] = np.round(probas * 100, 2)
-            df_result['Classificacao_Risco'] = pd.qcut(df_result['Probabilidade_Churn'], q=3, labels=["Baixo", "Médio", "Alto"])
+            # df_result['Classificacao_Risco'] = pd.qcut(df_result['Probabilidade_Churn'], q=3, labels=["Baixo", "Médio", "Alto"])
             
             # Ordenação decrescente
             df_result = df_result.sort_values(by='Probabilidade_Churn', ascending=False)
