@@ -173,7 +173,7 @@ else:
             
             st.subheader("🎯 Ranking Preditivo de Risco de Churn")
             st.dataframe(
-                df_result[[col_id, 'Probabilidade_Churn', 'Classificacao_Risco'] + st.session_state['raw_features']],
+                df_result[[col_id, 'Probabilidade_Churn'] + st.session_state['raw_features']],
                 use_container_width=True
             )
             
