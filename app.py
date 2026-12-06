@@ -17,7 +17,7 @@ e aplicar as pontuações sobre uma base ativa de clientes.
 """)
 
 # --- BARRA LATERAL: HIPERPARÂMETROS ---
-st.sidebar.header("⚙️ Hiperparâmetros do XGBoost")
+/* st.sidebar.header("⚙️ Hiperparâmetros do XGBoost")
 
 learning_rate = st.sidebar.slider(
     "Taxa de Aprendizado (Learning Rate):",
@@ -36,7 +36,7 @@ max_depth = st.sidebar.slider(
     step=1,
     help="Define o limite de ramificações de cada árvore de decisão."
 )
-
+*/
 # --- ABA 1: TREINAMENTO DO MODELO ---
 st.header("1. Treinamento e Avaliação do Modelo (XGBoost)")
 
@@ -47,9 +47,16 @@ if uploaded_train is not None:
     st.subheader("Pré-visualização dos dados de treino")
     st.dataframe(df_train.head())
     
-    col_target = st.selectbox("Selecione a coluna ALVO (Churn / Evasão):", df_train.columns)
-    cols_features = st.multiselect("Selecione as variáveis explicativas (Features):", 
-                                   [c for c in df_train.columns if c != col_target])
+target_matches = [c for c in df_train.columns if c.strip().lower() == 'churn']
+    
+if not target_matches:
+        st.error("⚠️ Coluna 'Churn' não foi encontrada na base enviada. Certifique-se de que a coluna de destino tem o cabeçalho 'Churn'.")
+    else:
+        col_target = target_matches[0]
+        # Define como features todas as colunas exceto 'Churn' e 'customerID'
+        cols_features = [c for c in df_train.columns if c != col_target and c.strip().lower() != 'customerid']
+        
+        st.info(f"📌 **Configuração Automática:** Coluna Alvo = `{col_target}` | Total de Features = {len(cols_features)} (coluna `customerID` desconsiderada)")
     
     if st.button("🚀 Treinar Modelo XGBoost"):
         if not cols_features:
