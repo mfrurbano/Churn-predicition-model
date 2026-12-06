@@ -1,20 +1,41 @@
 import streamlit as st
 import pandas as pd
 import numpy as np
+import re
 from sklearn.model_selection import train_test_split
 from xgboost import XGBClassifier
-from sklearn.metrics import classification_report, confusion_matrix, roc_auc_score
+from sklearn.metrics import classification_report, confusion_matrix, accuracy_score, precision_recall_fscore_support
 import matplotlib.pyplot as plt
 import seaborn as sns
-import re
 
-st.set_page_config(page_title="Laboratório Preditivo de Churn (XGBoost)", layout="wide")
+st.set_page_config(page_title="Laboratório Preditivo de Churn", layout="wide")
 
 st.title("📊 Laboratório Preditivo: Análise de Churn com XGBoost")
 st.markdown("""
 Este aplicativo didático permite treinar um modelo de Gradient Boosting (**XGBoost**) para previsão de evasão (*churn*) 
 e aplicar as pontuações sobre uma base ativa de clientes.
 """)
+
+# --- BARRA LATERAL: HIPERPARÂMETROS ---
+st.sidebar.header("⚙️ Hiperparâmetros do XGBoost")
+
+learning_rate = st.sidebar.slider(
+    "Taxa de Aprendizado (Learning Rate):",
+    min_value=0.01,
+    max_value=0.50,
+    value=0.10,
+    step=0.01,
+    help="Controla a velocidade de aprendizado do modelo a cada árvore."
+)
+
+max_depth = st.sidebar.slider(
+    "Profundidade Máxima (Max Depth):",
+    min_value=1,
+    max_value=10,
+    value=4,
+    step=1,
+    help="Define o limite de ramificações de cada árvore de decisão."
+)
 
 # --- ABA 1: TREINAMENTO DO MODELO ---
 st.header("1. Treinamento e Avaliação do Modelo (XGBoost)")
@@ -42,10 +63,10 @@ if uploaded_train is not None:
             if y.dtype == 'object' or isinstance(y.iloc[0], str):
                 y = y.astype('category').cat.codes
 
-            # Tratamento de variáveis categóricas (One-Hot Encoding)
+            # Tratamento de variáveis categóricas
             X = pd.get_dummies(X, drop_first=True)
             
-            # Limpeza de nomes de colunas (exigência do XGBoost para evitar caracteres inválidos)
+            # Limpeza de nomes de colunas para o XGBoost
             regex = re.compile(r"\[|\]|<", re.IGNORECASE)
             X.columns = [regex.sub("_", col) if regex.search(col) else col for col in X.columns]
 
@@ -55,61 +76,73 @@ if uploaded_train is not None:
             # Treinamento com XGBoost
             model = XGBClassifier(
                 n_estimators=100, 
-                learning_rate=0.1, 
-                max_depth=4, 
+                learning_rate=learning_rate, 
+                max_depth=max_depth, 
                 random_state=42, 
                 eval_metric='logloss'
             )
             model.fit(X_train, y_train)
             
-            # Salva o modelo e colunas na sessão
+            # Avaliação das métricas
+            y_pred = model.predict(X_test)
+            cm = confusion_matrix(y_test, y_pred)
+            acc = accuracy_score(y_test, y_pred)
+            
+            # Cálculo de Precisão, Recall e F1 para cada classe (0 = Retido, 1 = Churn)
+            precision, recall, f1, _ = precision_recall_fscore_support(y_test, y_pred, labels=[0, 1])
+            
+            df_metrics = pd.DataFrame({
+                'Situação / Classe': ['Clientes Retidos (0)', 'Clientes em Churn (1)'],
+                'Acurácia Geral': [f"{acc:.2%}", f"{acc:.2%}"],
+                'Precisão': [f"{p:.2%}" for p in precision],
+                'Recall (Sensibilidade)': [f"{r:.2%}" for r in recall],
+                'F1-Score': [f"{f:.2%}" for f in f1]
+            })
+            
+            # Salvar tudo no st.session_state para manter visível nas ações subsequentes
             st.session_state['model'] = model
             st.session_state['features'] = X_train.columns.tolist()
             st.session_state['raw_features'] = cols_features
-            
-            st.success("Modelo XGBoost treinado com sucesso!")
-            
-            # --- RELATÓRIO DE AVALIAÇÃO ---
-            st.markdown("---")
-            st.subheader("📈 Relatório de Desempenho do Modelo")
-            
-            y_pred = model.predict(X_test)
-            y_proba = model.predict_proba(X_test)[:, 1] if len(np.unique(y)) == 2 else None
-            
-            col_m1, col_m2 = st.columns(2)
-            
-            with col_m1:
-                st.markdown("**Matriz de Confusão**")
-                cm = confusion_matrix(y_test, y_pred)
-                fig, ax = plt.subplots(figsize=(4, 3))
-                sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', ax=ax)
-                ax.set_xlabel('Previsto')
-                ax.set_ylabel('Real')
-                st.pyplot(fig)
-                
-            with col_m2:
-                if y_proba is not None:
-                    auc = roc_auc_score(y_test, y_proba)
-                    st.metric(label="Métrica ROC-AUC", value=f"{auc:.2%}")
-                
-                st.markdown("**Importância das Variáveis (Feature Importance)**")
-                importances = pd.Series(model.feature_importances_, index=X_train.columns).sort_values(ascending=True)
-                fig_imp, ax_imp = plt.subplots(figsize=(5, 3))
-                importances.plot(kind='barh', ax=ax_imp, color='#2b5c8f')
-                st.pyplot(fig_imp)
+            st.session_state['cm'] = cm
+            st.session_state['df_metrics'] = df_metrics
+            st.session_state['trained'] = True
+
+# --- EXIBIÇÃO PERSISTENTE DO RELATÓRIO DE TREINAMENTO ---
+if st.session_state.get('trained', False):
+    st.success("Modelo XGBoost treinado e pronto para uso!")
+    st.markdown("---")
+    st.subheader("📈 Relatório de Desempenho do Modelo")
+    
+    col_m1, col_m2 = st.columns([1, 2])
+    
+    with col_m1:
+        st.markdown("**Matriz de Confusão**")
+        cm = st.session_state['cm']
+        fig, ax = plt.subplots(figsize=(4, 3))
+        sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', ax=ax,
+                    xticklabels=['Previsto: Retido (0)', 'Previsto: Churn (1)'],
+                    yticklabels=['Real: Retido (0)', 'Real: Churn (1)'])
+        plt.ylabel('Real')
+        plt.xlabel('Previsto')
+        st.pyplot(fig)
+        
+    with col_m2:
+        st.markdown("**Estatísticas do Treinamento por Classe**")
+        st.dataframe(st.session_state['df_metrics'], use_container_width=True, hide_index=True)
+        st.caption("Nota: A Acurácia é uma métrica global do modelo, enquanto Precisão, Recall e F1-Score avaliam a performance individual para cada situação do cliente.")
 
 # --- ABA 2: PREVISÃO NA BASE ATUAL ---
 st.markdown("---")
 st.header("2. Execução de Previsão na Base Atual")
 
 if 'model' not in st.session_state:
-    st.info("⚠️ Aguardando o treinamento do modelo na Etapa 1 para liberar as previsões.")
+    st.info("⚠️ Aguardando o treinamento do modelo na Etapa 1 para liberar a execução das previsões.")
 else:
     uploaded_new = st.file_uploader("Envie a base de clientes ATUAIS para pontuação (formato CSV)", type=["csv"], key="new")
     
     if uploaded_new is not None:
         df_new = pd.read_csv(uploaded_new)
-        st.subheader("Base de Clientes Atuais")
+        st.subheader("Pré-visualização da Base de Clientes Atuais")
         st.dataframe(df_new.head())
         
         col_id = st.selectbox("Selecione a coluna identificadora do cliente (ex: ID, CPF, Nome):", df_new.columns)
@@ -119,25 +152,25 @@ else:
             X_new = df_new[st.session_state['raw_features']].copy()
             X_new = pd.get_dummies(X_new, drop_first=True)
             
-            # Limpeza de colunas idêntica ao treino
+            # Limpeza de colunas
             regex = re.compile(r"\[|\]|<", re.IGNORECASE)
             X_new.columns = [regex.sub("_", col) if regex.search(col) else col for col in X_new.columns]
             
-            # Garantir alinhamento exato de colunas com a base de treino
+            # Alinhamento exato de colunas com o treino
             for col in st.session_state['features']:
                 if col not in X_new.columns:
                     X_new[col] = 0
             X_new = X_new[st.session_state['features']]
             
-            # Previsão de probabilidades via XGBoost
+            # Previsão de probabilidades
             probas = st.session_state['model'].predict_proba(X_new)[:, 1]
             
-            # Montagem do DataFrame final
+            # Montagem do resultado
             df_result = df_new.copy()
             df_result['Probabilidade_Churn'] = np.round(probas * 100, 2)
             df_result['Classificacao_Risco'] = pd.qcut(df_result['Probabilidade_Churn'], q=3, labels=["Baixo", "Médio", "Alto"])
             
-            # Ordenação decrescente por probabilidade
+            # Ordenação decrescente
             df_result = df_result.sort_values(by='Probabilidade_Churn', ascending=False)
             
             st.subheader("🎯 Ranking Preditivo de Risco de Churn")
@@ -146,11 +179,11 @@ else:
                 use_container_width=True
             )
             
-            # Download do resultado
+            # Download
             csv_data = df_result.to_csv(index=False).encode('utf-8')
             st.download_button(
                 label="📥 Baixar Relatório de Riscos (CSV)",
                 data=csv_data,
-                file_name="previsao_churn_xgboost.csv",
+                file_name="previsao_churn_rankeado.csv",
                 mime="text/csv"
             )
